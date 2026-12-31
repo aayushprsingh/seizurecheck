@@ -154,14 +154,22 @@ impl Archive {
 }
 
 pub(crate) fn is_name(text: &str) -> bool {
-    text.chars()
-        .all(|character| character.is_ascii_alphanumeric() || "._-".contains(character))
+    !text.is_empty()
+        && text != "."
+        && text != ".."
+        && text
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "._-".contains(character))
 }
 
 /// Refuses a name that [`is_name`] does not allow, saying what it names.
-fn check_name(what: &str, name: &str) -> Result<(), String> {
+pub(crate) fn check_name(what: &str, name: &str) -> Result<(), String> {
     if is_name(name) {
         Ok(())
+    } else if name.is_empty() || name == "." || name == ".." {
+        Err(format!(
+            "the {what} {name:?} must be a non-empty name other than '.' or '..'"
+        ))
     } else {
         Err(format!(
             "the {what} {name:?} has a character outside A-Z, a-z, 0-9, '.', '_' and '-'"
@@ -910,5 +918,24 @@ mod tests {
             beside(Path::new("target/ffmpeg/"), ".partial"),
             Path::new("target/ffmpeg.partial")
         );
+    }
+
+    #[test]
+    fn refuses_empty_and_dot_segment_names() {
+        for bad in ["", ".", ".."] {
+            assert!(!is_name(bad), "expected {bad:?} to be rejected");
+            let release = problem(&pin_text(bad, ADDRESS, &[]));
+            assert_eq!(
+                release,
+                format!("the release {bad:?} must be a non-empty name other than '.' or '..'")
+            );
+            let target = format!("{bad:?}");
+            let target = problem(&pin_text("v1", ADDRESS, &[(&target, DIGEST_A)]));
+            assert_eq!(
+                target,
+                format!("the target {bad:?} must be a non-empty name other than '.' or '..'")
+            );
+        }
+        assert!(is_name("v1.0_beta-2"));
     }
 }

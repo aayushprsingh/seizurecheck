@@ -45,7 +45,7 @@ use std::thread;
 use seizurecheck_core::time_range::Seconds;
 use serde::{Deserialize, Serialize};
 
-use crate::ffmpeg::{self, cannot, is_digest, is_name, sha3_256_of};
+use crate::ffmpeg::{self, cannot, check_name, is_digest, is_name, sha3_256_of};
 use crate::{dist, smoke};
 
 /// The list of real footage, from the repository root.
@@ -586,11 +586,9 @@ impl List {
                 ));
             }
         }
-        if !is_name(&list.media.commit) || !is_digest(&list.media.manifest_sha3_256) {
-            return Err(
-                "the media commit must be a plain name and the manifest digest 64 lower-case hexadecimal digits"
-                    .to_owned(),
-            );
+        check_name("media commit", &list.media.commit)?;
+        if !is_digest(&list.media.manifest_sha3_256) {
+            return Err("the manifest digest must be 64 lower-case hexadecimal digits".to_owned());
         }
         for flashing in &list.flashing {
             for address in std::iter::once(&flashing.url).chain(&flashing.mirrors) {
@@ -727,7 +725,7 @@ impl List {
         for clip in &clips {
             if !is_name(&clip.name) || !is_digest(&clip.sha3_256) {
                 return Err(format!(
-                    "the clip {:?} needs a name of A-Z, a-z, 0-9, '.', '_' and '-' and a digest of 64 lower-case hexadecimal digits",
+                    "the clip {:?} needs a non-empty name (other than '.' or '..') of A-Z, a-z, 0-9, '.', '_' and '-' and a digest of 64 lower-case hexadecimal digits",
                     clip.name
                 ));
             }
@@ -1957,6 +1955,32 @@ time_ranges = [
             mirror.contains("http://mirror.example/storm.webm"),
             "{mirror}"
         );
+    }
+
+    #[test]
+    fn refuses_empty_and_dot_segments_as_a_commit_or_a_clip_name() {
+        for bad in ["", ".", ".."] {
+            let commit = List::parse(&list_text("").replace("0123abc", bad))
+                .expect_err("the commit is not a plain name");
+            assert_eq!(
+                commit,
+                format!("the media commit {bad:?} must be a non-empty name other than '.' or '..'")
+            );
+
+            let expected = format!("the clip {bad:?} needs a non-empty name");
+            let harmless = list("")
+                .clips(&MANIFEST.replace("clips/clock.webp", &format!("clips/{bad}")))
+                .expect_err("a harmless clip needs a name");
+            assert!(harmless.starts_with(&expected), "{harmless}");
+
+            let flashing = List::parse(
+                &list_text("").replace("file = \"storm.webm\"", &format!("file = {bad:?}")),
+            )
+            .expect("the list itself is valid")
+            .clips(MANIFEST)
+            .expect_err("a flashing clip needs a name");
+            assert!(flashing.starts_with(&expected), "{flashing}");
+        }
     }
 
     #[test]
