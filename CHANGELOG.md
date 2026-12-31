@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/martinfrancois/seizurecheck/compare/v1.0.1...v1.0.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **decode:** avoid i64 overflow in Reached::packet ([#1378](https://github.com/martinfrancois/seizurecheck/issues/1378)) ([cc94238](https://github.com/martinfrancois/seizurecheck/commit/cc9423849154b2d7c96b3b5b88c32976e5f4bb3d)), refs [#1349](https://github.com/martinfrancois/seizurecheck/issues/1349)
+
 ## [1.0.1](https://github.com/martinfrancois/seizurecheck/compare/v1.0.0...v1.0.1) (2026-12-31)
 
 
